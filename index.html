@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lead Scheduling Engine</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg: #0d0f12;
+  --surface: #13161b;
+  --surface2: #1a1e25;
+  --surface3: #21262f;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --text: #e8eaed;
+  --muted: #6b7280;
+  --dim: #374151;
+  --m1: #6366f1;
+  --m1-bg: rgba(99,102,241,0.12);
+  --m1-border: rgba(99,102,241,0.3);
+  --m2: #10b981;
+  --m2-bg: rgba(16,185,129,0.12);
+  --m2-border: rgba(16,185,129,0.3);
+  --m3: #f59e0b;
+  --m3-bg: rgba(245,158,11,0.12);
+  --m3-border: rgba(245,158,11,0.3);
+  --overflow: #ef4444;
+  --overflow-bg: rgba(239,68,68,0.1);
+  --accent: #6366f1;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Syne', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 2rem;
+}
+
+.mono { font-family: 'DM Mono', monospace; }
+
+h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  margin-bottom: 4px;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 2rem;
+}
+
+/* COLLAPSIBLE SECTION */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+
+.panel-header:hover { background: var(--surface2); }
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.panel-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+.panel-chevron {
+  color: var(--muted);
+  font-size: 12px;
+  transition: transform 0.2s;
+}
+
+.panel.open .panel-chevron { transform: rotate(180deg); }
+
+.panel-body {
+  display: none;
+  padding: 0 18px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.panel.open .panel-body { display: block; }
+
+/* INPUTS */
+.grid { display: grid; gap: 12px; }
+.grid-2 { grid-template-columns: repeat(2, 1fr); }
+.grid-3 { grid-template-columns: repeat(3, 1fr); }
+.grid-4 { grid-template-columns: repeat(4, 1fr); }
+.grid-5 { grid-template-columns: repeat(5, 1fr); }
+
+@media(max-width:900px) {
+  .grid-4,.grid-5 { grid-template-columns: repeat(2,1fr); }
+  .grid-3 { grid-template-columns: repeat(2,1fr); }
+}
+@media(max-width:600px) {
+  .grid-2,.grid-3,.grid-4,.grid-5 { grid-template-columns: 1fr; }
+}
+
+.field { display: flex; flex-direction: column; gap: 5px; }
+
+.field label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+input[type=number], input[type=text] {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+  font-size: 14px;
+  padding: 9px 12px;
+  width: 100%;
+  transition: border-color 0.15s;
+}
+
+input:focus { outline: none; border-color: var(--accent); }
+
+/* DOCTOR CARD */
+.doctor-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+
+.doctor-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.doctor-name-input {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border2);
+  border-radius: 0;
+  font-family: 'Syne', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 4px 0;
+  color: var(--text);
+}
+
+.doctor-name-input:focus { border-color: var(--accent); }
+
+.remove-btn {
+  background: transparent;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 11px;
+  padding: 4px 10px;
+  transition: all 0.15s;
+}
+
+.remove-btn:hover { border-color: var(--overflow); color: var(--overflow); }
+
+/* BUTTONS */
+.btn {
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: 'Syne', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 20px;
+  transition: all 0.15s;
+  background: transparent;
+  color: var(--text);
+}
+
+.btn:hover { background: var(--surface2); }
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  width: 100%;
+  padding: 13px;
+  font-size: 15px;
+}
+
+.btn-primary:hover { opacity: 0.9; }
+
+.btn-sm {
+  font-size: 12px;
+  padding: 6px 14px;
+}
+
+.btn-group { display: flex; gap: 8px; }
+
+/* BADGE */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: 'DM Mono', monospace;
+  letter-spacing: 0.3px;
+}
+
+.badge-m1 { background: var(--m1-bg); color: var(--m1); border: 1px solid var(--m1-border); }
+.badge-m2 { background: var(--m2-bg); color: var(--m2); border: 1px solid var(--m2-border); }
+.badge-m3 { background: var(--m3-bg); color: var(--m3); border: 1px solid var(--m3-border); }
+.badge-overflow { background: var(--overflow-bg); color: var(--overflow); border: 1px solid rgba(239,68,68,0.3); }
+.badge-good { background: rgba(16,185,129,0.1); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
+.badge-warn { background: rgba(245,158,11,0.1); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); }
+.badge-bad { background: rgba(239,68,68,0.1); color: #ef4444; border: 1px solid rgba(239,68,68,0.3); }
+
+/* METRICS */
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.metric {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px;
+}
+
+.metric-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 4px; }
+.metric-val { font-size: 22px; font-weight: 700; font-family: 'DM Mono', monospace; }
+.metric-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+/* TABLE */
+.tbl-wrap { overflow-x: auto; border-radius: 9px; border: 1px solid var(--border); }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+thead tr { background: var(--surface2); }
+th { padding: 10px 12px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th.r { text-align: right; }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-family: 'DM Mono', monospace; font-size: 12px; }
+td.name { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 500; }
+td.r { text-align: right; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: var(--surface2); }
+
+/* UTIL BAR */
+.util-bar-wrap { margin: 10px 0; }
+.util-bar-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 12px; }
+.util-bar { height: 10px; background: var(--surface3); border-radius: 5px; overflow: hidden; display: flex; }
+.util-seg { height: 100%; transition: width 0.3s; }
+.seg-m2 { background: var(--m2); }
+.seg-m3 { background: var(--m3); }
+.seg-m1 { background: var(--m1); }
+
+/* HOURLY GRID */
+.hourly-grid {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.hour-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hour-label {
+  width: 36px;
+  font-size: 10px;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.hour-cells {
+  display: flex;
+  gap: 3px;
+  flex: 1;
+}
+
+.hour-cell {
+  height: 22px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-family: 'DM Mono', monospace;
+  font-weight: 500;
+  flex: 1;
+  min-width: 18px;
+  border: 1px solid transparent;
+}
+
+.cell-m2 { background: var(--m2-bg); color: var(--m2); border-color: var(--m2-border); }
+.cell-m3 { background: var(--m3-bg); color: var(--m3); border-color: var(--m3-border); }
+.cell-m1 { background: var(--m1-bg); color: var(--m1); border-color: var(--m1-border); }
+.cell-empty { background: var(--surface3); color: var(--dim); }
+
+/* DAY TABS */
+.day-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.day-tab {
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border2);
+  background: transparent;
+  color: var(--muted);
+  transition: all 0.15s;
+  font-family: 'Syne', sans-serif;
+}
+
+.day-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* FUNNEL */
+.funnel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0;
+}
+
+.funnel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.funnel-bar-wrap {
+  flex: 1;
+  height: 28px;
+  background: var(--surface3);
+  border-radius: 6px;
+  overflow: hidden;
+  position: relative;
+}
+
+.funnel-bar {
+  height: 100%;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: 'DM Mono', monospace;
+  transition: width 0.5s;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.funnel-lbl {
+  width: 80px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.funnel-num {
+  width: 50px;
+  font-size: 12px;
+  font-family: 'DM Mono', monospace;
+  font-weight: 600;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* FORMULA BOX */
+.formula {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--m2);
+  margin: 6px 0;
+  line-height: 1.7;
+}
+
+/* LEGEND */
+.legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+/* PRIORITY CHAIN */
+.priority-chain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+
+.priority-node {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.priority-arrow { color: var(--muted); font-size: 16px; }
+
+/* SECTION SPACER */
+.spacer { margin-top: 14px; }
+
+/* INFO ROW */
+.info-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.info-chip {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-family: 'DM Mono', monospace;
+  color: var(--muted);
+}
+
+.info-chip span { color: var(--text); font-weight: 500; }
+
+/* OVERFLOW TAG */
+.ov-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.ov-row:last-child { border-bottom: none; }
+
+/* SEPARATOR */
+.sep { height: 1px; background: var(--border); margin: 14px 0; }
+
+/* RESULTS container */
+#results { margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<h1>Lead Scheduling Engine</h1>
+<p class="subtitle">Priority: m2 → m3 → m1 &nbsp;·&nbsp; Horizontal distribution &nbsp;·&nbsp; FIFO overflow &nbsp;·&nbsp; 7-day rolling window</p>
+
+<!-- SECTION 1: GLOBAL CONFIG -->
+<div class="panel open" id="panel-global">
+  <div class="panel-header" onclick="togglePanel('panel-global')">
+    <div class="panel-title">
+      <div class="panel-icon" style="background:rgba(99,102,241,0.15);color:#6366f1;">⚙</div>
+      Global configuration
+    </div>
+    <div class="panel-chevron">▼</div>
+  </div>
+  <div class="panel-body">
+    <div class="spacer"></div>
+    <div class="grid grid-4">
+      <div class="field">
+        <label>Atomic slot (min)</label>
+        <input type="number" id="atomicSlot" value="5" min="1" max="30">
+      </div>
+      <div class="field">
+        <label>Global max leads/hour</label>
+        <input type="number" id="globalLeadsPerHour" value="5" min="1" max="20">
+      </div>
+      <div class="field">
+        <label>Daily batch size (total leads)</label>
+        <input type="number" id="dailyBatch" value="100" min="10" max="1000">
+      </div>
+      <div class="field">
+        <label>Simulation days</label>
+        <input type="number" id="simDays" value="7" min="1" max="14">
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div class="grid grid-3">
+      <div class="field">
+        <label>m1 duration (min) · free-flowing</label>
+        <input type="number" id="m1Dur" value="15" min="5" max="60">
+      </div>
+      <div class="field">
+        <label>m2 duration (min) · sticky priority 1</label>
+        <input type="number" id="m2Dur" value="10" min="5" max="60">
+      </div>
+      <div class="field">
+        <label>m3 duration (min) · sticky priority 2</label>
+        <input type="number" id="m3Dur" value="5" min="5" max="60">
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div class="grid grid-2" style="max-width:400px;">
+      <div class="field">
+        <label>Daily m1 leads (free-flowing)</label>
+        <input type="number" id="dailyM1" value="20" min="0" max="500" onchange="updateTotals()">
+      </div>
+    </div>
+    <p style="font-size:11px;color:var(--muted);margin-top:8px;">m1 leads are free-flowing — assigned dynamically each day. m2 and m3 daily counts are defined per doctor in the sticky assignments section below.</p>
+  </div>
+</div>
+
+<!-- SECTION 2: DOCTOR CONFIG -->
+<div class="panel open" id="panel-doctors">
+  <div class="panel-header" onclick="togglePanel('panel-doctors')">
+    <div class="panel-title">
+      <div class="panel-icon" style="background:rgba(16,185,129,0.15);color:#10b981;">+</div>
+      Doctor configuration
+    </div>
+    <div class="panel-chevron">▼</div>
+  </div>
+  <div class="panel-body">
+    <div class="spacer"></div>
+    <div style="display:flex;gap:8px;margin-bottom:14px;">
+      <button class="btn btn-sm" onclick="copyGlobalLPH()">Copy global leads/hr to all</button>
+      <button class="btn btn-sm" onclick="addDoctor()">+ Add doctor</button>
+    </div>
+    <div id="doctorList"></div>
+  </div>
+</div>
+
+<!-- SECTION 3: LEAD ASSIGNMENT -->
+<div class="panel open" id="panel-leads">
+  <div class="panel-header" onclick="togglePanel('panel-leads')">
+    <div class="panel-title">
+      <div class="panel-icon" style="background:rgba(245,158,11,0.15);color:#f59e0b;">≡</div>
+      Sticky lead assignments (m2 & m3)
+    </div>
+    <div class="panel-chevron">▼</div>
+  </div>
+  <div class="panel-body">
+    <div class="spacer"></div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">m2 and m3 leads are sticky — each is already assigned to a specific doctor. Define how many arrive daily per doctor. The sum becomes the system's daily m2/m3 intake automatically.</p>
+    <div id="leadAssignment"></div>
+    <div id="assignmentTotals"></div>
+  </div>
+</div>
+
+<!-- RUN BUTTON -->
+<button class="btn btn-primary" onclick="runScheduling()" style="margin:12px 0;">Run scheduling algorithm</button>
+
+<!-- RESULTS -->
+<div id="results"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────
+let doctors = [];
+
+// ─── INIT ────────────────────────────────────────────────
+function init() {
+  const lph = parseInt(document.getElementById('globalLeadsPerHour').value) || 5;
+  doctors = [
+    { id:1, name:'Doctor A', workHours:8, breakHours:1, leadsPerHour:lph },
+    { id:2, name:'Doctor B', workHours:8, breakHours:1, leadsPerHour:lph },
+    { id:3, name:'Doctor C', workHours:6, breakHours:0.5, leadsPerHour:lph },
+    { id:4, name:'Doctor D', workHours:8, breakHours:1, leadsPerHour:lph },
+    { id:5, name:'Doctor E', workHours:6, breakHours:1, leadsPerHour:lph },
+  ];
+  renderDoctors();
+  renderLeadAssignment();
+}
+
+// ─── PANEL TOGGLE ────────────────────────────────────────
+function togglePanel(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+
+// ─── DOCTORS ─────────────────────────────────────────────
+function renderDoctors() {
+  const c = document.getElementById('doctorList');
+  c.innerHTML = doctors.map((doc, i) => `
+    <div class="doctor-card">
+      <div class="doctor-card-header">
+        <input class="doctor-name-input" value="${doc.name}" onchange="doctors[${i}].name=this.value;renderLeadAssignment()">
+        ${doctors.length > 1 ? `<button class="remove-btn" onclick="removeDoctor(${i})">Remove</button>` : ''}
+      </div>
+      <div class="grid grid-3">
+        <div class="field">
+          <label>Work hours</label>
+          <input type="number" value="${doc.workHours}" onchange="doctors[${i}].workHours=parseFloat(this.value)" min="1" max="24" step="0.5">
+        </div>
+        <div class="field">
+          <label>Break hours</label>
+          <input type="number" value="${doc.breakHours}" onchange="doctors[${i}].breakHours=parseFloat(this.value)" min="0" max="4" step="0.5">
+        </div>
+        <div class="field">
+          <label>Max leads/hour</label>
+          <input type="number" value="${doc.leadsPerHour}" onchange="doctors[${i}].leadsPerHour=parseInt(this.value)" min="1" max="30">
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function addDoctor() {
+  if (doctors.length >= 10) return alert('Max 10 doctors');
+  const lph = parseInt(document.getElementById('globalLeadsPerHour').value) || 5;
+  doctors.push({ id: Date.now(), name: `Doctor ${String.fromCharCode(65+doctors.length)}`, workHours:8, breakHours:1, leadsPerHour:lph });
+  renderDoctors(); renderLeadAssignment();
+}
+
+function removeDoctor(i) {
+  doctors.splice(i, 1);
+  renderDoctors(); renderLeadAssignment();
+}
+
+function copyGlobalLPH() {
+  const lph = parseInt(document.getElementById('globalLeadsPerHour').value) || 5;
+  doctors.forEach(d => d.leadsPerHour = lph);
+  renderDoctors();
+}
+
+// ─── LEAD ASSIGNMENT ─────────────────────────────────────
+function renderLeadAssignment() {
+  const c = document.getElementById('leadAssignment');
+  c.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:8px;padding:0 4px;">
+      <span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted);">Doctor</span>
+      <span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--m2);">m2 leads / day</span>
+      <span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--m3);">m3 leads / day</span>
+    </div>
+    ${doctors.map((doc) => `
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:8px;align-items:center;">
+        <span style="font-size:13px;font-weight:500;">${doc.name}</span>
+        <input type="number" id="m2_${doc.id}" value="8" min="0" max="500" onchange="updateTotals()">
+        <input type="number" id="m3_${doc.id}" value="8" min="0" max="500" onchange="updateTotals()">
+      </div>
+    `).join('')}
+  `;
+  updateTotals();
+}
+
+function updateTotals() {
+  let totalM2 = 0, totalM3 = 0;
+  doctors.forEach(doc => {
+    totalM2 += parseInt(document.getElementById(`m2_${doc.id}`)?.value || 0);
+    totalM3 += parseInt(document.getElementById(`m3_${doc.id}`)?.value || 0);
+  });
+  const dailyM1 = parseInt(document.getElementById('dailyM1').value) || 0;
+  const grandTotal = dailyM1 + totalM2 + totalM3;
+  const t = document.getElementById('assignmentTotals');
+  t.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px;">
+      <div style="background:var(--m2-bg);border:1px solid var(--m2-border);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.5px;color:var(--m2);margin-bottom:4px;">Total daily m2</div>
+        <div style="font-size:20px;font-weight:700;font-family:'DM Mono',monospace;color:var(--m2);">${totalM2}</div>
+        <div style="font-size:11px;color:var(--m2);opacity:0.7;">across ${doctors.length} doctors</div>
+      </div>
+      <div style="background:var(--m3-bg);border:1px solid var(--m3-border);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.5px;color:var(--m3);margin-bottom:4px;">Total daily m3</div>
+        <div style="font-size:20px;font-weight:700;font-family:'DM Mono',monospace;color:var(--m3);">${totalM3}</div>
+        <div style="font-size:11px;color:var(--m3);opacity:0.7;">across ${doctors.length} doctors</div>
+      </div>
+      <div style="background:var(--m1-bg);border:1px solid var(--m1-border);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.5px;color:var(--m1);margin-bottom:4px;">Total daily m1</div>
+        <div style="font-size:20px;font-weight:700;font-family:'DM Mono',monospace;color:var(--m1);">${dailyM1}</div>
+        <div style="font-size:11px;color:var(--m1);opacity:0.7;">free-flowing</div>
+      </div>
+      <div style="background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted);margin-bottom:4px;">Grand daily total</div>
+        <div style="font-size:20px;font-weight:700;font-family:'DM Mono',monospace;">${grandTotal}</div>
+        <div style="font-size:11px;color:var(--muted);">leads entering queue</div>
+      </div>
+    </div>
+  `;
+}
+
+// ─── CORE ALGORITHM ──────────────────────────────────────
+function netMinutes(doc) { return (doc.workHours - doc.breakHours) * 60; }
+function atomicSlots(doc, slotSize) { return Math.floor(netMinutes(doc) / slotSize); }
+function hourlyCapacity(doc) { return Math.floor((doc.workHours - doc.breakHours) * doc.leadsPerHour); }
+function netHours(doc) { return doc.workHours - doc.breakHours; }
+
+// Returns how many leads of a given duration can fit in one hour
+// constrained by both leadsPerHour cap AND available minutes (60)
+function maxPerHour(leadsPerHour, durationMin) {
+  return Math.min(leadsPerHour, Math.floor(60 / durationMin));
+}
+
+function scheduleDay(doctorStates, fifoM2, fifoM3, fifoM1, slotSize, m1Slots, m2Slots, m3Slots, m1Dur, m2Dur, m3Dur) {
+  const results = [];
+
+  // Reset daily state for each doctor
+  // hourlyState[h] = { leadsLeft: leadsPerHour, minsLeft: 60 }
+  doctorStates.forEach(ds => {
+    ds.atomicRemaining = atomicSlots(ds.doc, slotSize);
+    const hrs = Math.ceil(netHours(ds.doc));
+    ds.hourlyState = Array.from({ length: hrs }, () => ({
+      leadsLeft: ds.doc.leadsPerHour,
+      minsLeft: 60
+    }));
+    ds.allocated = { m1:0, m2:0, m3:0 };
+    ds.slotsUsed = { m1:0, m2:0, m3:0 };
+  });
+
+  // Find first hour that has both lead capacity AND time for this duration
+  function findHour(hourlyState, durationMin) {
+    for (let i = 0; i < hourlyState.length; i++) {
+      if (hourlyState[i].leadsLeft > 0 && hourlyState[i].minsLeft >= durationMin) return i;
+    }
+    return -1;
+  }
+
+  // ── PHASE 1: m2 (highest priority, sticky) ──
+  doctorStates.forEach(ds => {
+    const queue = fifoM2[ds.doc.id] || [];
+    let i = 0;
+    while (i < queue.length && ds.atomicRemaining >= m2Slots) {
+      const h = findHour(ds.hourlyState, m2Dur);
+      if (h === -1) break;
+      ds.hourlyState[h].leadsLeft--;
+      ds.hourlyState[h].minsLeft -= m2Dur;
+      ds.atomicRemaining -= m2Slots;
+      ds.allocated.m2++;
+      ds.slotsUsed.m2 += m2Slots;
+      i++;
+    }
+    fifoM2[ds.doc.id] = queue.slice(i);
+  });
+
+  // ── PHASE 2: m3 (second priority, sticky) ──
+  doctorStates.forEach(ds => {
+    const queue = fifoM3[ds.doc.id] || [];
+    let i = 0;
+    while (i < queue.length && ds.atomicRemaining >= m3Slots) {
+      const h = findHour(ds.hourlyState, m3Dur);
+      if (h === -1) break;
+      ds.hourlyState[h].leadsLeft--;
+      ds.hourlyState[h].minsLeft -= m3Dur;
+      ds.atomicRemaining -= m3Slots;
+      ds.allocated.m3++;
+      ds.slotsUsed.m3 += m3Slots;
+      i++;
+    }
+    fifoM3[ds.doc.id] = queue.slice(i);
+  });
+
+  // ── PHASE 3: m1 — proportional distribution ──
+  while (fifoM1.length > 0) {
+    const eligible = doctorStates.filter(ds =>
+      ds.atomicRemaining >= m1Slots && findHour(ds.hourlyState, m1Dur) !== -1
+    );
+    if (eligible.length === 0) break;
+
+    // Sort by remaining time capacity descending (proportional)
+    eligible.sort((a, b) => {
+      const capA = Math.min(Math.floor(a.atomicRemaining / m1Slots), a.hourlyState.reduce((s, h) => s + Math.floor(h.minsLeft / m1Dur), 0));
+      const capB = Math.min(Math.floor(b.atomicRemaining / m1Slots), b.hourlyState.reduce((s, h) => s + Math.floor(h.minsLeft / m1Dur), 0));
+      return capB - capA;
+    });
+
+    const ds = eligible[0];
+    const h = findHour(ds.hourlyState, m1Dur);
+    ds.hourlyState[h].leadsLeft--;
+    ds.hourlyState[h].minsLeft -= m1Dur;
+    ds.atomicRemaining -= m1Slots;
+    ds.allocated.m1++;
+    ds.slotsUsed.m1 += m1Slots;
+    fifoM1.shift();
+  }
+
+  // Compile results
+  doctorStates.forEach(ds => {
+    const totalAtomic = atomicSlots(ds.doc, slotSize);
+    const totalHourly = hourlyCapacity(ds.doc);
+    const usedSlots = ds.slotsUsed.m1 + ds.slotsUsed.m2 + ds.slotsUsed.m3;
+    const usedHourly = ds.allocated.m1 + ds.allocated.m2 + ds.allocated.m3;
+    const timeUtil = Math.round(usedSlots / totalAtomic * 100);
+    const hourUtil = Math.round(usedHourly / totalHourly * 100);
+
+    const hours = Math.ceil(netHours(ds.doc));
+    const hourlyBreakdown = buildHourlyBreakdown(ds.allocated, ds.doc.leadsPerHour, hours, m1Dur, m2Dur, m3Dur);
+
+    results.push({
+      docName: ds.doc.name,
+      docId: ds.doc.id,
+      totalAtomic,
+      totalHourly,
+      usedSlots,
+      usedHourly,
+      leadsPerHour: ds.doc.leadsPerHour,
+      allocated: { ...ds.allocated },
+      slotsUsed: { ...ds.slotsUsed },
+      timeUtil,
+      hourUtil,
+      avgUtil: Math.round((timeUtil + hourUtil) / 2),
+      hourlyBreakdown,
+      hours
+    });
+  });
+
+  return results;
+}
+
+// buildHourlyBreakdown: true vertical distribution
+// Round-robin across hours so each hour gets leads evenly spread
+// H1 gets 1 lead, H2 gets 1 lead, H3 gets 1 lead... then cycle back
+// Each hour still enforces: lead cap (leadsPerHour) AND time cap (60 min)
+function buildHourlyBreakdown(allocated, leadsPerHour, hours, m1Dur, m2Dur, m3Dur) {
+  // Build ordered lead list: m2 priority first, then m3, then m1
+  const leads = [];
+  for (let i = 0; i < allocated.m2; i++) leads.push({ type: 'm2', dur: m2Dur });
+  for (let i = 0; i < allocated.m3; i++) leads.push({ type: 'm3', dur: m3Dur });
+  for (let i = 0; i < allocated.m1; i++) leads.push({ type: 'm1', dur: m1Dur });
+
+  // Init hour buckets
+  const breakdown = Array.from({ length: hours }, () => ({
+    m1: 0, m2: 0, m3: 0, leadsLeft: leadsPerHour, minsLeft: 60
+  }));
+
+  // Vertical round-robin: cycle through hours, placing one lead per hour
+  // Skip hours that are full (lead cap or time cap reached for this lead type)
+  let hourPointer = 0;
+  for (const lead of leads) {
+    let placed = false;
+    let attempts = 0;
+    while (!placed && attempts < hours) {
+      const h = hourPointer % hours;
+      if (breakdown[h].leadsLeft > 0 && breakdown[h].minsLeft >= lead.dur) {
+        breakdown[h][lead.type]++;
+        breakdown[h].leadsLeft--;
+        breakdown[h].minsLeft -= lead.dur;
+        hourPointer = (h + 1) % hours; // advance pointer for next lead
+        placed = true;
+      } else {
+        // This hour is full for this lead — try next hour
+        hourPointer = (hourPointer + 1) % hours;
+        attempts++;
+      }
+    }
+    // If no hour could fit it (shouldn't happen if allocation is correct), skip
+  }
+
+  return breakdown;
+}
+
+// ─── MAIN RUN ────────────────────────────────────────────
+function runScheduling() {
+  const slotSize = parseInt(document.getElementById('atomicSlot').value);
+  const simDays  = parseInt(document.getElementById('simDays').value);
+  const dailyM1  = parseInt(document.getElementById('dailyM1').value);
+  const m1Dur    = parseInt(document.getElementById('m1Dur').value);
+  const m2Dur    = parseInt(document.getElementById('m2Dur').value);
+  const m3Dur    = parseInt(document.getElementById('m3Dur').value);
+
+  const m1Slots = Math.ceil(m1Dur / slotSize);
+  const m2Slots = Math.ceil(m2Dur / slotSize);
+  const m3Slots = Math.ceil(m3Dur / slotSize);
+
+  // Sticky assignments — m2/m3 fully defined per doctor, sum = daily total
+  const docM2Assign = {}, docM3Assign = {};
+  doctors.forEach(doc => {
+    docM2Assign[doc.id] = parseInt(document.getElementById(`m2_${doc.id}`)?.value || 0);
+    docM3Assign[doc.id] = parseInt(document.getElementById(`m3_${doc.id}`)?.value || 0);
+  });
+
+  // dailyM2 and dailyM3 derived from doctor assignments — no separate global field
+  const dailyM2 = Object.values(docM2Assign).reduce((a, b) => a + b, 0);
+  const dailyM3 = Object.values(docM3Assign).reduce((a, b) => a + b, 0);
+
+  // FIFO queues (persistent across days)
+  const fifoM2 = {}; doctors.forEach(d => fifoM2[d.id] = []);
+  const fifoM3 = {}; doctors.forEach(d => fifoM3[d.id] = []);
+  let fifoM1 = [];
+
+  const doctorStates = doctors.map(doc => ({
+    doc,
+    atomicRemaining: 0,
+    hourlyRemaining: [],
+    allocated: { m1:0, m2:0, m3:0 },
+    slotsUsed: { m1:0, m2:0, m3:0 }
+  }));
+
+  const allDayResults = [];
+  let leadId = 0;
+
+  for (let day = 1; day <= simDays; day++) {
+    // Morning: add fresh leads to queues (FIFO)
+    for (let i = 0; i < dailyM1; i++) fifoM1.push({ id: ++leadId, day });
+    doctors.forEach(doc => {
+      for (let i = 0; i < (docM2Assign[doc.id]||0); i++) fifoM2[doc.id].push({ id: ++leadId, day });
+      for (let i = 0; i < (docM3Assign[doc.id]||0); i++) fifoM3[doc.id].push({ id: ++leadId, day });
+    });
+
+    // Queue snapshot before scheduling
+    const queueBefore = {
+      m1: fifoM1.length,
+      m2: Object.values(fifoM2).reduce((a,b)=>a+b.length,0),
+      m3: Object.values(fifoM3).reduce((a,b)=>a+b.length,0)
+    };
+
+    // Run day's scheduling
+    const dayResults = scheduleDay(
+      doctorStates, fifoM2, fifoM3, fifoM1,
+      slotSize, m1Slots, m2Slots, m3Slots, m1Dur, m2Dur, m3Dur
+    );
+
+    // Queue snapshot after scheduling
+    const queueAfter = {
+      m1: fifoM1.length,
+      m2: Object.values(fifoM2).reduce((a,b)=>a+b.length,0),
+      m3: Object.values(fifoM3).reduce((a,b)=>a+b.length,0)
+    };
+
+    allDayResults.push({
+      day,
+      doctors: dayResults,
+      queueBefore,
+      queueAfter,
+      dailyAdded: { m1: dailyM1, m2: dailyM2, m3: dailyM3 }
+    });
+  }
+
+  renderResults(allDayResults, { slotSize, m1Dur, m2Dur, m3Dur, m1Slots, m2Slots, m3Slots });
+}
+
+// ─── RENDER RESULTS ──────────────────────────────────────
+let activeDay = 0;
+let lastResults = null;
+
+function renderResults(allDayResults, meta) {
+  lastResults = { allDayResults, meta };
+  activeDay = 0;
+  buildResultsHTML(allDayResults, meta);
+}
+
+function buildResultsHTML(allDayResults, meta) {
+  const container = document.getElementById('results');
+
+  // Aggregate across all days
+  let totalAllocated = { m1:0, m2:0, m3:0 };
+  let totalOverflow  = { m1:0, m2:0, m3:0 };
+  let totalLeadsIn   = { m1:0, m2:0, m3:0 };
+  let sumTimeUtil = 0, sumHourUtil = 0, docDayCount = 0;
+
+  allDayResults.forEach(d => {
+    totalLeadsIn.m1 += d.dailyAdded.m1;
+    totalLeadsIn.m2 += d.dailyAdded.m2;
+    totalLeadsIn.m3 += d.dailyAdded.m3;
+    d.doctors.forEach(doc => {
+      totalAllocated.m1 += doc.allocated.m1;
+      totalAllocated.m2 += doc.allocated.m2;
+      totalAllocated.m3 += doc.allocated.m3;
+      sumTimeUtil += doc.timeUtil;
+      sumHourUtil += doc.hourUtil;
+      docDayCount++;
+    });
+  });
+  const lastDay = allDayResults[allDayResults.length - 1];
+  totalOverflow = { ...lastDay.queueAfter };
+  const grandTotal = totalAllocated.m1 + totalAllocated.m2 + totalAllocated.m3;
+  const grandIn    = totalLeadsIn.m1 + totalLeadsIn.m2 + totalLeadsIn.m3;
+  const avgTime = Math.round(sumTimeUtil / docDayCount);
+  const avgHour = Math.round(sumHourUtil / docDayCount);
+
+  let html = '';
+
+  // ── PANEL: Summary Metrics ──
+  html += collapsiblePanel('res-summary', '📊', 'rgba(99,102,241,0.15)', '#6366f1', 'Overall summary', true, `
+    <div class="metrics-row">
+      <div class="metric">
+        <div class="metric-label">Total leads received</div>
+        <div class="metric-val">${grandIn}</div>
+        <div class="metric-sub">across ${allDayResults.length} days</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Total allocated</div>
+        <div class="metric-val" style="color:var(--m2)">${grandTotal}</div>
+        <div class="metric-sub">${Math.round(grandTotal/grandIn*100)}% of all leads</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Overflow remaining</div>
+        <div class="metric-val" style="color:var(--overflow)">${totalOverflow.m1+totalOverflow.m2+totalOverflow.m3}</div>
+        <div class="metric-sub">in queue</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Avg time utilization</div>
+        <div class="metric-val" style="color:${avgTime>=80?'var(--m2)':avgTime>=60?'var(--m3)':'var(--overflow)'}">${avgTime}%</div>
+        <div class="metric-sub">across all doctors</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Avg hourly utilization</div>
+        <div class="metric-val" style="color:${avgHour>=80?'var(--m2)':avgHour>=60?'var(--m3)':'var(--overflow)'}">${avgHour}%</div>
+        <div class="metric-sub">leads/hour cap</div>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">Allocation breakdown by milestone</div>
+    ${funnelHTML(totalLeadsIn.m2, totalAllocated.m2, totalOverflow.m2, 'm2', '#10b981')}
+    ${funnelHTML(totalLeadsIn.m3, totalAllocated.m3, totalOverflow.m3, 'm3', '#f59e0b')}
+    ${funnelHTML(totalLeadsIn.m1, totalAllocated.m1, totalOverflow.m1, 'm1', '#6366f1')}
+  `);
+
+  // ── PANEL: Algorithm Variables ──
+  html += collapsiblePanel('res-vars', '∑', 'rgba(16,185,129,0.15)', '#10b981', 'Algorithm variables & formulas', false, `
+    <div class="priority-chain">
+      <div class="priority-node badge-m2">m2 (priority 1)</div>
+      <div class="priority-arrow">→</div>
+      <div class="priority-node badge-m3">m3 (priority 2)</div>
+      <div class="priority-arrow">→</div>
+      <div class="priority-node badge-m1">m1 (priority 3)</div>
+    </div>
+    <div class="info-row">
+      <div class="info-chip">Atomic slot <span>${meta.slotSize} min</span></div>
+      <div class="info-chip">m1 slots needed <span>${meta.m1Slots}</span></div>
+      <div class="info-chip">m2 slots needed <span>${meta.m2Slots}</span></div>
+      <div class="info-chip">m3 slots needed <span>${meta.m3Slots}</span></div>
+      <div class="info-chip">m1 duration <span>${meta.m1Dur} min</span></div>
+      <div class="info-chip">m2 duration <span>${meta.m2Dur} min</span></div>
+      <div class="info-chip">m3 duration <span>${meta.m3Dur} min</span></div>
+    </div>
+    <div class="formula">Atomic Slots per Doctor = FLOOR((Work Hours − Break Hours) × 60 ÷ Atomic Slot Size)</div>
+    <div class="formula">Per-hour constraints (BOTH enforced simultaneously):<br>① Lead count cap: max ${document.getElementById('globalLeadsPerHour').value} leads per hour (doctor-level setting)<br>② Time cap: 60 min per hour → max m2/hr = FLOOR(60÷${document.getElementById('m2Dur').value}) = ${Math.floor(60/parseInt(document.getElementById('m2Dur').value))} · max m3/hr = FLOOR(60÷${document.getElementById('m3Dur').value}) = ${Math.floor(60/parseInt(document.getElementById('m3Dur').value))} · max m1/hr = FLOOR(60÷${document.getElementById('m1Dur').value}) = ${Math.floor(60/parseInt(document.getElementById('m1Dur').value))}</div>
+    <div class="formula">Vertical fill: each hour receives a MIX of lead types (m2+m3+m1 spread across all hours)<br>NOT horizontal stacking (Hour 1 = all m2, Hour 2 = all m3...)</div>
+    <div class="formula">m1 Distribution = Proportional to remaining time capacity after m2+m3 allocation<br>Doctor with more remaining minutes gets more m1 leads</div>
+    <div class="formula">FIFO Overflow: oldest unscheduled leads get priority next day<br>Queue grows each morning → scheduling re-attempts daily</div>
+    <div class="legend" style="margin-top:12px;">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--m2)"></div>m2 — sticky, priority 1 (10 min)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--m3)"></div>m3 — sticky, priority 2 (5 min)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--m1)"></div>m1 — free-flowing, priority 3 (15 min)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--overflow)"></div>overflow — carries to next day via FIFO</div>
+    </div>
+  `);
+
+  // ── PANEL: Day-by-Day Results ──
+  const dayTabsHTML = allDayResults.map((d, i) => `
+    <button class="day-tab ${i===activeDay?'active':''}" onclick="switchDay(${i})">${i===0?'Day 1 (D+1)':'Day '+(i+1)}</button>
+  `).join('');
+
+  const dayBodiesHTML = allDayResults.map((d, dayIdx) => `
+    <div id="day-body-${dayIdx}" style="display:${dayIdx===activeDay?'block':'none'}">
+      <!-- Day metrics -->
+      <div class="metrics-row">
+        <div class="metric">
+          <div class="metric-label">Fresh leads added</div>
+          <div class="metric-val">${d.dailyAdded.m1+d.dailyAdded.m2+d.dailyAdded.m3}</div>
+          <div class="metric-sub">m2:${d.dailyAdded.m2} m3:${d.dailyAdded.m3} m1:${d.dailyAdded.m1}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Queue size (start of day)</div>
+          <div class="metric-val">${d.queueBefore.m1+d.queueBefore.m2+d.queueBefore.m3}</div>
+          <div class="metric-sub">incl. overflow from prev days</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Total allocated today</div>
+          <div class="metric-val" style="color:var(--m2)">${d.doctors.reduce((s,doc)=>s+doc.allocated.m1+doc.allocated.m2+doc.allocated.m3,0)}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Overflow end of day</div>
+          <div class="metric-val" style="color:${d.queueAfter.m1+d.queueAfter.m2+d.queueAfter.m3>0?'var(--overflow)':'var(--m2)'}">${d.queueAfter.m1+d.queueAfter.m2+d.queueAfter.m3}</div>
+          <div class="metric-sub">m2:${d.queueAfter.m2} m3:${d.queueAfter.m3} m1:${d.queueAfter.m1}</div>
+        </div>
+      </div>
+
+      <!-- Allocation table -->
+      <div class="tbl-wrap" style="margin-bottom:16px;">
+        <table>
+          <thead><tr>
+            <th>Doctor</th>
+            <th>Atomic slots consumed</th>
+            <th>Hourly cap consumed</th>
+            <th class="r">Leads/hr</th>
+            <th class="r">m2</th>
+            <th class="r">m3</th>
+            <th class="r">m1</th>
+            <th class="r">Total</th>
+            <th class="r">Time util</th>
+            <th class="r">Hour util</th>
+          </tr></thead>
+          <tbody>
+            ${d.doctors.map(doc => {
+              const total = doc.allocated.m1+doc.allocated.m2+doc.allocated.m3;
+              const tu = doc.timeUtil, hu = doc.hourUtil;
+              const atomicPctM2 = Math.round(doc.slotsUsed.m2 / doc.totalAtomic * 100);
+              const atomicPctM3 = Math.round(doc.slotsUsed.m3 / doc.totalAtomic * 100);
+              const atomicPctM1 = Math.round(doc.slotsUsed.m1 / doc.totalAtomic * 100);
+              const hourPctM2   = Math.round(doc.allocated.m2  / doc.totalHourly * 100);
+              const hourPctM3   = Math.round(doc.allocated.m3  / doc.totalHourly * 100);
+              const hourPctM1   = Math.round(doc.allocated.m1  / doc.totalHourly * 100);
+              return `<tr>
+                <td class="name">${doc.docName}</td>
+                <td style="min-width:160px;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <div style="flex:1;height:8px;background:var(--surface3);border-radius:4px;overflow:hidden;display:flex;">
+                      <div style="width:${atomicPctM2}%;background:var(--m2);"></div>
+                      <div style="width:${atomicPctM3}%;background:var(--m3);"></div>
+                      <div style="width:${atomicPctM1}%;background:var(--m1);"></div>
+                    </div>
+                    <span style="font-size:11px;font-family:'DM Mono',monospace;color:var(--muted);white-space:nowrap;">${doc.usedSlots}/${doc.totalAtomic}</span>
+                  </div>
+                </td>
+                <td style="min-width:160px;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <div style="flex:1;height:8px;background:var(--surface3);border-radius:4px;overflow:hidden;display:flex;">
+                      <div style="width:${hourPctM2}%;background:var(--m2);"></div>
+                      <div style="width:${hourPctM3}%;background:var(--m3);"></div>
+                      <div style="width:${hourPctM1}%;background:var(--m1);"></div>
+                    </div>
+                    <span style="font-size:11px;font-family:'DM Mono',monospace;color:var(--muted);white-space:nowrap;">${doc.usedHourly}/${doc.totalHourly}</span>
+                  </div>
+                </td>
+                <td class="r">${doc.leadsPerHour}</td>
+                <td class="r"><span class="badge badge-m2">${doc.allocated.m2}</span></td>
+                <td class="r"><span class="badge badge-m3">${doc.allocated.m3}</span></td>
+                <td class="r"><span class="badge badge-m1">${doc.allocated.m1}</span></td>
+                <td class="r" style="font-weight:600">${total}</td>
+                <td class="r"><span class="badge ${tu>=80?'badge-good':tu>=60?'badge-warn':'badge-bad'}">${tu}%</span></td>
+                <td class="r"><span class="badge ${hu>=80?'badge-good':hu>=60?'badge-warn':'badge-bad'}">${hu}%</span></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Capacity bars -->
+      <div style="margin-bottom:16px;">
+        <div style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;">Capacity utilization bars (hourly basis)</div>
+        ${d.doctors.map(doc => {
+          const total = doc.totalHourly || 1;
+          const m2p = Math.round(doc.allocated.m2/total*100);
+          const m3p = Math.round(doc.allocated.m3/total*100);
+          const m1p = Math.round(doc.allocated.m1/total*100);
+          return `
+            <div class="util-bar-wrap">
+              <div class="util-bar-label">
+                <span style="font-size:12px;font-weight:500">${doc.docName}</span>
+                <span style="font-size:11px;color:var(--muted)">m2:${doc.allocated.m2} + m3:${doc.allocated.m3} + m1:${doc.allocated.m1} = ${doc.allocated.m1+doc.allocated.m2+doc.allocated.m3} / ${doc.totalHourly} leads</span>
+              </div>
+              <div class="util-bar">
+                <div class="util-seg seg-m2" style="width:${m2p}%"></div>
+                <div class="util-seg seg-m3" style="width:${m3p}%"></div>
+                <div class="util-seg seg-m1" style="width:${m1p}%"></div>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+
+      <!-- Hourly breakdown -->
+      <div>
+        <div style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;">Hourly timeline (per doctor)</div>
+        <div class="legend" style="margin-bottom:10px;">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--m2)"></div>m2 (${meta.m2Dur}min)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--m3)"></div>m3 (${meta.m3Dur}min)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--m1)"></div>m1 (${meta.m1Dur}min)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--surface3)"></div>empty</div>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin-bottom:10px;">Each hour slot = 60 min. Cells show actual leads placed. Time used = sum of durations. Both lead cap AND time cap enforced per hour.</p>
+        ${d.doctors.map(doc => `
+          <div style="margin-bottom:16px;">
+            <div style="font-size:12px;font-weight:600;margin-bottom:4px;">${doc.docName}</div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">
+              max ${doc.leadsPerHour} leads/hr &nbsp;·&nbsp;
+              max m2/hr: ${Math.floor(60/meta.m2Dur)} &nbsp;·&nbsp;
+              max m3/hr: ${Math.floor(60/meta.m3Dur)} &nbsp;·&nbsp;
+              max m1/hr: ${Math.floor(60/meta.m1Dur)}
+            </div>
+            <div class="hourly-grid">
+              ${doc.hourlyBreakdown.map((h, hi) => {
+                const totalLeads = h.m1 + h.m2 + h.m3;
+                const minsUsed = (h.m2 * meta.m2Dur) + (h.m3 * meta.m3Dur) + (h.m1 * meta.m1Dur);
+                const cells = [];
+                // Render cells in order: m2, m3, m1, empty — vertical mix within hour
+                for (let c = 0; c < h.m2; c++) cells.push(`<div class="hour-cell cell-m2">m2</div>`);
+                for (let c = 0; c < h.m3; c++) cells.push(`<div class="hour-cell cell-m3">m3</div>`);
+                for (let c = 0; c < h.m1; c++) cells.push(`<div class="hour-cell cell-m1">m1</div>`);
+                const emptyLeadSlots = doc.leadsPerHour - totalLeads;
+                for (let c = 0; c < emptyLeadSlots; c++) cells.push(`<div class="hour-cell cell-empty">—</div>`);
+                return `<div class="hour-row">
+                  <div class="hour-label">H${hi+1}</div>
+                  <div class="hour-cells">${cells.join('')}</div>
+                  <div style="font-size:10px;color:var(--muted);font-family:'DM Mono',monospace;margin-left:8px;white-space:nowrap;min-width:90px;">
+                    ${totalLeads}/${doc.leadsPerHour} leads · ${minsUsed}/60 min
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  html += collapsiblePanel('res-days', '📅', 'rgba(245,158,11,0.15)', '#f59e0b', 'Day-by-day breakdown', true, `
+    <div class="day-tabs">${dayTabsHTML}</div>
+    ${dayBodiesHTML}
+  `);
+
+  // ── PANEL: Overflow / FIFO Queue ──
+  html += collapsiblePanel('res-overflow', '⚠', 'rgba(239,68,68,0.15)', '#ef4444', 'FIFO overflow tracker', false, `
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Day</th>
+          <th class="r">Queue start</th>
+          <th class="r">Added (m2)</th>
+          <th class="r">Added (m3)</th>
+          <th class="r">Added (m1)</th>
+          <th class="r">Scheduled</th>
+          <th class="r">Queue end</th>
+          <th class="r">m2 overflow</th>
+          <th class="r">m3 overflow</th>
+          <th class="r">m1 overflow</th>
+        </tr></thead>
+        <tbody>
+          ${allDayResults.map(d => {
+            const qStart = d.queueBefore.m1+d.queueBefore.m2+d.queueBefore.m3;
+            const qEnd   = d.queueAfter.m1+d.queueAfter.m2+d.queueAfter.m3;
+            const sched  = d.doctors.reduce((s,doc)=>s+doc.allocated.m1+doc.allocated.m2+doc.allocated.m3,0);
+            return `<tr>
+              <td>Day ${d.day}</td>
+              <td class="r">${qStart}</td>
+              <td class="r"><span class="badge badge-m2">${d.dailyAdded.m2}</span></td>
+              <td class="r"><span class="badge badge-m3">${d.dailyAdded.m3}</span></td>
+              <td class="r"><span class="badge badge-m1">${d.dailyAdded.m1}</span></td>
+              <td class="r" style="color:var(--m2);font-weight:600">${sched}</td>
+              <td class="r">${qEnd}</td>
+              <td class="r">${d.queueAfter.m2>0?`<span class="badge badge-overflow">${d.queueAfter.m2}</span>`:'-'}</td>
+              <td class="r">${d.queueAfter.m3>0?`<span class="badge badge-overflow">${d.queueAfter.m3}</span>`:'-'}</td>
+              <td class="r">${d.queueAfter.m1>0?`<span class="badge badge-overflow">${d.queueAfter.m1}</span>`:'-'}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `);
+
+  container.innerHTML = html;
+}
+
+// ─── HELPERS ─────────────────────────────────────────────
+function collapsiblePanel(id, icon, iconBg, iconColor, title, open, body) {
+  return `
+    <div class="panel ${open?'open':''}" id="${id}">
+      <div class="panel-header" onclick="togglePanel('${id}')">
+        <div class="panel-title">
+          <div class="panel-icon" style="background:${iconBg};color:${iconColor};">${icon}</div>
+          ${title}
+        </div>
+        <div class="panel-chevron">▼</div>
+      </div>
+      <div class="panel-body"><div class="spacer">${body}</div></div>
+    </div>`;
+}
+
+function funnelHTML(inTotal, allocated, overflow, label, color) {
+  const pct = inTotal > 0 ? Math.round(allocated/inTotal*100) : 0;
+  return `
+    <div class="funnel-row">
+      <div class="funnel-lbl">${label}</div>
+      <div class="funnel-bar-wrap">
+        <div class="funnel-bar" style="width:${pct}%;background:${color}22;color:${color};border:1px solid ${color}44;">${allocated} allocated</div>
+      </div>
+      <div class="funnel-num" style="color:${color}">${pct}%</div>
+      ${overflow>0?`<span class="badge badge-overflow">${overflow} OV</span>`:`<span class="badge badge-good">0 OV</span>`}
+    </div>`;
+}
+
+function switchDay(i) {
+  activeDay = i;
+  const panel = document.getElementById('res-days');
+  if (!panel) return;
+  panel.querySelectorAll('.day-tab').forEach((t, idx) => t.classList.toggle('active', idx === i));
+  panel.querySelectorAll('[id^="day-body-"]').forEach((b) => {
+    const bodyIdx = parseInt(b.id.replace('day-body-', ''));
+    b.style.display = bodyIdx === i ? 'block' : 'none';
+  });
+}
+
+// ─── BOOT ────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
